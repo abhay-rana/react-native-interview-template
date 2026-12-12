@@ -1,18 +1,32 @@
-import { useState } from 'react';
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useQueue } from '../context/QueueContext';
+import { EMPTY_DRAFT, useDraftStore } from '../state/incidentDrafts';
 import type { Incident } from '../types/incident';
 
 interface IncidentRowProps {
   incident: Incident;
+  bookmarked: boolean;
+  onToggleBookmark: (id: string) => Promise<void>;
+  acknowledging: boolean;
+  ackError?: string;
+  onAcknowledge: (id: string) => Promise<void>;
 }
 
-export function IncidentRow({ incident }: IncidentRowProps) {
-  const { bookmarkedIds, toggleBookmark } = useQueue();
-  const [expanded, setExpanded] = useState(false);
-  const [draftNote, setDraftNote] = useState('');
-
-  const bookmarked = bookmarkedIds.includes(incident.id);
+// memo + plain props (no useQueue): a row only re-renders when ITS incident or ITS
+// bookmark flag changes, not on every clock tick / unrelated state change.
+export const IncidentRow = memo(function IncidentRow({
+  incident,
+  bookmarked,
+  onToggleBookmark,
+  acknowledging,
+  ackError,
+  onAcknowledge,
+}: IncidentRowProps) {
+  const { expanded, note: draftNote } = useDraftStore((s) => s.drafts[incident.id] ?? EMPTY_DRAFT);
+  const patchDraft = useDraftStore((s) => s.patch);
+  // Optimistic: show ACK while the request is in flight, but only if still OPEN
+  // (a live alert may have moved it to RESOLVED meanwhile).
+  const status = acknowledging && incident.status === 'OPEN' ? 'ACK' : incident.status;
 
   return (
     <View style={styles.card} testID={`incident-row-${incident.id}`}>
@@ -35,14 +49,14 @@ export function IncidentRow({ incident }: IncidentRowProps) {
             testID={`status-badge-${incident.id}`}
             style={[
               styles.statusBadge,
-              incident.status === 'OPEN'
+              status === 'OPEN'
                 ? styles.statusOpen
-                : incident.status === 'ACK'
+                : status === 'ACK'
                   ? styles.statusAck
                   : styles.statusResolved,
             ]}
           >
-            <Text style={styles.statusText}>{incident.status}</Text>
+            <Text style={styles.statusText}>{status}</Text>
           </View>
         </View>
         <Pressable
@@ -51,7 +65,7 @@ export function IncidentRow({ incident }: IncidentRowProps) {
           accessibilityState={{ selected: bookmarked }}
           accessibilityLabel={bookmarked ? `Remove bookmark ${incident.id}` : `Bookmark ${incident.id}`}
           onPress={() => {
-            void toggleBookmark(incident.id);
+            void onToggleBookmark(incident.id);
           }}
           style={[styles.bookmarkBtn, bookmarked && styles.bookmarkBtnActive]}
           hitSlop={8}
@@ -73,12 +87,38 @@ export function IncidentRow({ incident }: IncidentRowProps) {
           testID={`expand-button-${incident.id}`}
           accessibilityRole="button"
           accessibilityState={{ expanded }}
-          onPress={() => setExpanded((prev) => !prev)}
+          onPress={() => patchDraft(incident.id, { expanded: !expanded })}
           hitSlop={8}
         >
           <Text style={styles.expandText}>{expanded ? 'Hide details' : 'Details & note'}</Text>
         </Pressable>
       </View>
+
+      {incident.status === 'OPEN' ? (
+        <View style={styles.ackRow}>
+          <Pressable
+            testID={`ack-button-${incident.id}`}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: acknowledging, busy: acknowledging }}
+            accessibilityLabel={`Acknowledge ${incident.id}`}
+            disabled={acknowledging}
+            onPress={() => {
+              void onAcknowledge(incident.id);
+            }}
+            style={[styles.ackBtn, acknowledging && styles.ackBtnBusy]}
+            hitSlop={8}
+          >
+            <Text style={styles.ackText}>
+              {acknowledging ? 'Acknowledging…' : ackError ? 'Retry acknowledge' : 'Acknowledge'}
+            </Text>
+          </Pressable>
+          {ackError ? (
+            <Text testID={`ack-error-${incident.id}`} style={styles.ackError} numberOfLines={2}>
+              {ackError}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       {expanded ? (
         <View style={styles.details} testID={`incident-details-${incident.id}`}>
@@ -86,7 +126,7 @@ export function IncidentRow({ incident }: IncidentRowProps) {
           <TextInput
             testID={`note-input-${incident.id}`}
             value={draftNote}
-            onChangeText={setDraftNote}
+            onChangeText={(text) => patchDraft(incident.id, { note: text })}
             placeholder="Add a quick triage note..."
             placeholderTextColor="#6B7785"
             style={styles.noteInput}
@@ -95,9 +135,20 @@ export function IncidentRow({ incident }: IncidentRowProps) {
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
+  ackRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
+  ackBtn: {
+    borderWidth: 1,
+    borderColor: '#3B82F6',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  ackBtnBusy: { opacity: 0.5 },
+  ackText: { color: '#93C5FD', fontSize: 13, fontWeight: '600' },
+  ackError: { flex: 1, color: '#F87171', fontSize: 12 },
   card: {
     backgroundColor: '#131922',
     borderBottomWidth: StyleSheet.hairlineWidth,

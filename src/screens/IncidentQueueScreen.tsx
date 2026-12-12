@@ -1,11 +1,30 @@
 import { FlashList } from '@shopify/flash-list';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { IncidentRow } from '../components/IncidentRow';
 import { QueueProvider, useQueue } from '../context/QueueContext';
 import { formatElapsed } from '../format/time';
+import { resetDrafts } from '../state/incidentDrafts';
 import type { Incident, SeverityFilter } from '../types/incident';
 
 const SEVERITY_FILTERS: readonly SeverityFilter[] = ['ALL', 'P1', 'P2', 'P3'];
+
+const keyExtractor = (item: Incident) => item.id;
+
+// The 1s clock lives here (not in the shared context) so only this label re-renders
+// every second, not the whole screen and every row.
+function SyncStatus({ lastSyncedAt, shown }: { lastSyncedAt: number; shown: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <Text style={styles.subtitle}>
+      Synced {formatElapsed(lastSyncedAt, now)} · {shown} shown
+    </Text>
+  );
+}
 
 function IncidentQueueContent() {
   const {
@@ -19,30 +38,50 @@ function IncidentQueueContent() {
     setBookmarkedOnly,
     isLoading,
     liveAlertCount,
-    now,
     lastSyncedAt,
+    toggleBookmark,
+    bookmarkSaveFailed,
+    ackPending,
+    ackErrors,
+    acknowledge,
   } = useQueue();
 
-  const visibleIncidents = incidents.filter((item) => {
-    if (severity !== 'ALL' && item.severity !== severity) {
-      return false;
-    }
-    if (bookmarkedOnly && !bookmarkedIds.includes(item.id)) {
-      return false;
-    }
-    return true;
-  });
+  const bookmarkedSet = useMemo(() => new Set(bookmarkedIds), [bookmarkedIds]);
 
-  const renderItem = ({ item }: { item: Incident }) => <IncidentRow incident={item} />;
+  const visibleIncidents = useMemo(
+    () =>
+      incidents.filter((item) => {
+        if (severity !== 'ALL' && item.severity !== severity) {
+          return false;
+        }
+        if (bookmarkedOnly && !bookmarkedSet.has(item.id)) {
+          return false;
+        }
+        return true;
+      }),
+    [incidents, severity, bookmarkedOnly, bookmarkedSet],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: Incident }) => (
+      <IncidentRow
+        incident={item}
+        bookmarked={bookmarkedSet.has(item.id)}
+        onToggleBookmark={toggleBookmark}
+        acknowledging={ackPending[item.id] === true}
+        ackError={ackErrors[item.id]}
+        onAcknowledge={acknowledge}
+      />
+    ),
+    [bookmarkedSet, toggleBookmark, ackPending, ackErrors, acknowledge],
+  );
 
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
         <View>
           <Text style={styles.title}>On-Call Queue</Text>
-          <Text style={styles.subtitle}>
-            Synced {formatElapsed(lastSyncedAt, now)} · {visibleIncidents.length} shown
-          </Text>
+          <SyncStatus lastSyncedAt={lastSyncedAt} shown={visibleIncidents.length} />
         </View>
         <View style={styles.livePill}>
           <Text style={styles.liveLabel}>Live alerts</Text>
@@ -101,13 +140,18 @@ function IncidentQueueContent() {
       </View>
 
       {isLoading ? <Text style={styles.syncing}>Searching...</Text> : null}
+      {bookmarkSaveFailed ? (
+        <Text testID="bookmark-save-error" accessibilityRole="alert" style={styles.saveError}>
+          Couldn't save your bookmarks. Tap Save again to retry.
+        </Text>
+      ) : null}
 
       <View style={styles.listWrap}>
         <FlashList
           testID="incident-list"
           data={visibleIncidents}
           renderItem={renderItem}
-          keyExtractor={(item) => item.id}
+          keyExtractor={keyExtractor}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={<Text style={styles.empty}>No matching incidents</Text>}
         />
@@ -117,6 +161,8 @@ function IncidentQueueContent() {
 }
 
 export function IncidentQueueScreen() {
+  // Row drafts live in a module-level store; don't let them outlive this screen.
+  useEffect(() => resetDrafts, []);
   return (
     <QueueProvider>
       <IncidentQueueContent />
@@ -210,6 +256,12 @@ const styles = StyleSheet.create({
   },
   chipTextSelected: {
     color: '#D6E4FF',
+  },
+  saveError: {
+    color: '#F87171',
+    fontSize: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 6,
   },
   syncing: {
     color: '#8D9BAA',
