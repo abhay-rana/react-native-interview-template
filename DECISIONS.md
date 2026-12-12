@@ -115,18 +115,16 @@ What I only reasoned about and did not run:
 
 Videos (before and after) and screenshots, in `evidence/`:
 
-- **Ticket 1: search race** ([full-quality mp4](evidence/videos/ticket1-search-race.mp4))
-  ![Ticket 1: search race](evidence/videos/ticket1-search-race.gif)
-- **Ticket 2: note on the wrong incident** ([full-quality mp4](evidence/videos/ticket2-note-wrong-incident.mp4))
-  ![Ticket 2: note on the wrong incident](evidence/videos/ticket2-note-wrong-incident.gif)
-- **Ticket 3: render jank** ([full-quality mp4](evidence/videos/ticket3-render-jank.mp4))
-  ![Ticket 3: render jank](evidence/videos/ticket3-render-jank.gif)
-- **Ticket 4: bookmarks** ([full-quality mp4](evidence/videos/ticket4-bookmarks.mp4))
-  ![Ticket 4: bookmarks](evidence/videos/ticket4-bookmarks.gif)
-- **Ticket 5: return to app** ([full-quality mp4](evidence/videos/ticket5-return-to-app.mp4))
-  ![Ticket 5: return to app](evidence/videos/ticket5-return-to-app.gif)
-- **Feature: Acknowledge** ([full-quality mp4](evidence/videos/feature-acknowledge.mp4))
-  ![Feature: Acknowledge](evidence/videos/feature-acknowledge.gif)
+| **Ticket 1: search race** | **Ticket 2: note on the wrong incident** | **Ticket 3: render jank** |
+|:-:|:-:|:-:|
+| <img src="evidence/videos/ticket1-search-race.gif" width="260" alt="Ticket 1: search race"> | <img src="evidence/videos/ticket2-note-wrong-incident.gif" width="260" alt="Ticket 2: note on the wrong incident"> | <img src="evidence/videos/ticket3-render-jank.gif" width="260" alt="Ticket 3: render jank"> |
+| [full-quality mp4](evidence/videos/ticket1-search-race.mp4) | [full-quality mp4](evidence/videos/ticket2-note-wrong-incident.mp4) | [full-quality mp4](evidence/videos/ticket3-render-jank.mp4) |
+
+| **Ticket 4: bookmarks** | **Ticket 5: return to app** | **Feature: Acknowledge** |
+|:-:|:-:|:-:|
+| <img src="evidence/videos/ticket4-bookmarks.gif" width="260" alt="Ticket 4: bookmarks"> | <img src="evidence/videos/ticket5-return-to-app.gif" width="260" alt="Ticket 5: return to app"> | <img src="evidence/videos/feature-acknowledge.gif" width="260" alt="Feature: Acknowledge"> |
+| [full-quality mp4](evidence/videos/ticket4-bookmarks.mp4) | [full-quality mp4](evidence/videos/ticket5-return-to-app.mp4) | [full-quality mp4](evidence/videos/feature-acknowledge.mp4) |
+
 - Screenshots: [bookmark save error](evidence/screenshots/ticket4-bookmark-save-error-full-screen.png), [Acknowledge retry error](evidence/screenshots/feature-acknowledge-retry-error-full-screen.png)
 
 ## 6. Assistant use
